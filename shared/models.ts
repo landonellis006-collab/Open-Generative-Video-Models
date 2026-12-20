@@ -1,0 +1,420 @@
+import type {
+  BuiltInProviderId,
+  ProviderConfig,
+  ProviderSpec,
+} from './types.js';
+
+/**
+ * Explicit policy guard: this studio intentionally excludes LTX / LTX 2.5
+ * from built-in registries, presets, defaults, and fallbacks.
+ */
+export const EXCLUDED_MODEL_PATTERNS = [/\bltx[\s_-]*2[._-]?5\b/i, /\bltx[\s_-]*video\b/i];
+
+export function isExcludedModel(identifier: string): boolean {
+  return EXCLUDED_MODEL_PATTERNS.some((re) => re.test(identifier));
+}
+
+export const BUILT_IN_SPECS: Record<BuiltInProviderId, ProviderSpec> = {
+  seedance_2_6: {
+    id: 'seedance_2_6',
+    builtIn: true,
+    name: 'Seedance 2.6',
+    vendor: 'ByteDance · BytePlus ModelArk',
+    tagline: 'Flagship multimodal cinema up to 4K 10-bit & 30s single pass',
+    accentColor: '#38bdf8',
+    releaseDate: '2026-12-16',
+    docsUrl: 'https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api',
+    defaultEnvVarName: 'ARK_API_KEY',
+    defaultBaseUrl: 'https://ark.ap-southeast.bytepluses.com',
+    defaultModelId: 'dreamina-seedance-2-6-261215',
+    variants: [
+      {
+        id: 'dreamina-seedance-2-6-261215',
+        label: 'Seedance 2.6 Flagship',
+        description: '720p (8-bit), 1080p (10-bit HEVC), native 4K (10-bit), up to 50 multimodal refs.',
+        supportedResolutions: ['720p', '1080p', '4k'],
+        costMultiplier: 1,
+      },
+      {
+        id: 'dreamina-seedance-2-6-flash-261215',
+        label: 'Seedance 2.6 Flash',
+        description: 'Faster, lower-cost tier (720p & 1080p only; check account activation status).',
+        supportedResolutions: ['720p', '1080p'],
+        costMultiplier: 0.65,
+      },
+    ],
+    authHeaderName: 'Authorization',
+    authScheme: 'bearer',
+    supportedModes: [
+      'text_to_video',
+      'image_to_video',
+      'reference_to_video',
+      'video_edit',
+      'video_extend',
+    ],
+    minDurationSec: 4,
+    maxDurationSec: 30,
+    supportsAutoDuration: true,
+    supportedResolutions: ['720p', '1080p', '4k'],
+    defaultResolution: '1080p',
+    supportedRatios: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16', '9:21', 'adaptive'],
+    defaultRatio: '16:9',
+    supportsNativeAudio: true,
+    audioDefaultOn: true,
+    supportsWatermark: true,
+    supportsSeed: true,
+    maxImages: 30,
+    maxVideos: 10,
+    maxAudio: 10,
+    promptLimitNote: 'Supports rich English & Chinese prompts with optional --[params] syntax.',
+    maxPromptChars: 15000,
+    ratesUsdPerSec: {
+      '720p': 0.244,
+      '1080p': 0.603,
+      '4k': 0.972,
+    },
+    notes: [
+      '480p was discontinued in Seedance 2.6 — requests auto-upgrade to 720p with a warning.',
+      'First-frame / first+last-frame I2V requires ratio = "adaptive".',
+      '1080p & 4K outputs encode 10-bit H.265 (HEVC). Copy videos promptly; links are not permanent.',
+      'Supports audio-only reference input (2–30s WAV/MP3) on Seedance 2.6.',
+    ],
+    createPathTemplate: '/api/v3/contents/generations/tasks',
+    pollPathTemplate: '/api/v3/contents/generations/tasks/{taskId}',
+  },
+
+  happywan_prime: {
+    id: 'happywan_prime',
+    builtIn: true,
+    name: 'HappyWan Prime',
+    vendor: 'Alibaba Cloud · Model Studio',
+    tagline: 'Accelerated 45s omni-reference engine with 4K HDR & 70 refs',
+    accentColor: '#34d399',
+    releaseDate: '2026-12-07',
+    docsUrl: 'https://www.alibabacloud.com/help/en/model-studio/happywan-prime',
+    defaultEnvVarName: 'DASHSCOPE_API_KEY',
+    defaultBaseUrl: 'https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com',
+    defaultModelId: 'happywan-prime',
+    defaultRegion: 'ap-southeast-1',
+    requiresWorkspaceId: true,
+    availableRegions: [
+      {
+        id: 'ap-southeast-1',
+        label: 'Singapore (ap-southeast-1)',
+        hostTemplate: 'https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com',
+      },
+      {
+        id: 'us-east-1',
+        label: 'US East Virginia (us-east-1)',
+        hostTemplate: 'https://{WorkspaceId}.us-east-1.maas.aliyuncs.com',
+      },
+      {
+        id: 'cn-beijing',
+        label: 'Beijing (cn-beijing)',
+        hostTemplate: 'https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com',
+      },
+    ],
+    variants: [
+      {
+        id: 'happywan-prime',
+        label: 'HappyWan Prime',
+        description: 'Faster queue, 480P–4K output, HDR dynamic range on 4K.',
+        supportedResolutions: ['480p', '720p', '1080p', '4k'],
+        supportsHdr: true,
+        costMultiplier: 1,
+      },
+      {
+        id: 'happywan-prime-us',
+        label: 'HappyWan Prime US',
+        description: 'US-region accelerated tier (align endpoint region & API key).',
+        supportedResolutions: ['480p', '720p', '1080p', '4k'],
+        supportsHdr: true,
+        costMultiplier: 1,
+      },
+      {
+        id: 'happywan',
+        label: 'HappyWan Standard',
+        description: 'Lower-cost standard queue up to 1080P (no 4K/HDR).',
+        supportedResolutions: ['480p', '720p', '1080p'],
+        supportsHdr: false,
+        costMultiplier: 0.72,
+      },
+    ],
+    authHeaderName: 'Authorization',
+    authScheme: 'bearer',
+    supportedModes: [
+      'text_to_video',
+      'image_to_video',
+      'reference_to_video',
+      'video_edit',
+      'video_extend',
+    ],
+    minDurationSec: 2,
+    maxDurationSec: 45,
+    supportsAutoDuration: true,
+    supportedResolutions: ['480p', '720p', '1080p', '4k'],
+    defaultResolution: '1080p',
+    supportedRatios: ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16', 'UHD', 'DCI'],
+    defaultRatio: 'adaptive',
+    supportsNativeAudio: true,
+    audioDefaultOn: true,
+    supportsHdr: true,
+    supportsOutputFormat: true,
+    supportsReturnLastFrame: true,
+    supportsWatermark: true,
+    maxImages: 50,
+    maxVideos: 10,
+    maxAudio: 10,
+    promptLimitNote: 'Up to 25,000 characters; supports beat sheets like [0:00–0:05].',
+    maxPromptChars: 25000,
+    ratesUsdPerSec: {
+      '480p': 0.0529,
+      '720p': 0.1059,
+      '1080p': 0.2118,
+      '4k': 0.34,
+    },
+    referenceVideoBilled: true,
+    notes: [
+      'Requires your Model Studio Workspace ID — endpoint host, region, and API key must match.',
+      'Always sends header X-DashScope-Async: enable (sync HTTP calls are rejected).',
+      'Edit tasks enforce ratio = "adaptive" & duration = -1 and require reference_video. Extend accepts reference_video only.',
+      'first_frame / last_frame cannot be mixed with reference_* media in the same call.',
+      'UHD/DCI ratios and HDR dynamic range are 4K-only on happywan-prime (4K requires mp4 output).',
+      'Task IDs & output video URLs expire after 24 hours.',
+    ],
+    createPathTemplate: '/api/v1/services/aigc/video-generation/video-synthesis',
+    pollPathTemplate: '/api/v1/tasks/{taskId}',
+  },
+
+  kling_4_5: {
+    id: 'kling_4_5',
+    builtIn: true,
+    name: 'Kling 4.5 Preview',
+    vendor: 'Kuaishou · Kling AI',
+    tagline: '45s narrative power with 52K prompts & 480p Draft → 1080p Final',
+    accentColor: '#f59e0b',
+    releaseDate: '2026-12-14',
+    docsUrl: 'https://kling.ai/document-api/api/video/4-5-preview/text-to-video',
+    defaultEnvVarName: 'KLING_API_KEY',
+    defaultBaseUrl: 'https://api-singapore.klingai.com',
+    defaultModelId: 'kling-4.5-preview',
+    defaultRegion: 'singapore',
+    availableRegions: [
+      {
+        id: 'singapore',
+        label: 'Singapore / Global (api-singapore.klingai.com)',
+        hostTemplate: 'https://api-singapore.klingai.com',
+      },
+      {
+        id: 'beijing',
+        label: 'Beijing (api-beijing.klingai.com)',
+        hostTemplate: 'https://api-beijing.klingai.com',
+      },
+    ],
+    variants: [
+      {
+        id: 'kling-4.5-preview',
+        label: 'Kling 4.5 Preview',
+        description: '3–45s single pass, 480p Draft Mode, 1080p Final Cut (14-day promotion window).',
+        supportedResolutions: ['480p', '1080p'],
+        costMultiplier: 1,
+      },
+    ],
+    authHeaderName: 'Authorization',
+    authScheme: 'bearer',
+    supportedModes: ['text_to_video', 'image_to_video', 'draft_to_final'],
+    minDurationSec: 3,
+    maxDurationSec: 45,
+    supportsAutoDuration: false,
+    supportedResolutions: ['480p', '1080p'],
+    defaultResolution: '1080p',
+    supportedRatios: ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+    defaultRatio: '16:9',
+    supportsNativeAudio: true,
+    audioAlwaysOn: true,
+    audioDefaultOn: true,
+    supportsWatermark: true,
+    supportsDraftToFinal: true,
+    draftWindowDays: 14,
+    maxImages: 2,
+    maxVideos: 0,
+    maxAudio: 0,
+    promptLimitNote: '52,000 English chars / 22,000 non-English chars (mixed: E/52000 + N/22000 ≤ 1).',
+    maxPromptChars: 52000,
+    ratesUsdPerSec: {
+      '480p': 0.049,
+      '1080p': 0.197,
+    },
+    notes: [
+      'API accepts 480p and 1080p only — 720p requests auto-map to 1080p with a warning.',
+      'Draft Mode: generate at 480p first, then promote outputs[].id via POST /draft-to-video/kling-4.5-preview within 14 days.',
+      'Draft generation and 1080p Final Cut promotion are billed separately.',
+      'Image-to-Video requires first_frame; last_frame alone is rejected by Kling.',
+    ],
+    createPathTemplate: '/text-to-video/kling-4.5-preview',
+    pollPathTemplate: '/tasks/{taskId}',
+  },
+
+  pixverse_v7: {
+    id: 'pixverse_v7',
+    builtIn: true,
+    name: 'PixVerse V7',
+    vendor: 'AISphere · PixVerse OpenAPI',
+    tagline: '60s single-pass storytelling at 2K with 0.1s precision timestamps',
+    accentColor: '#fb7185',
+    releaseDate: '2026-12-15',
+    docsUrl: 'https://docs.platform.pixverse.ai/quick-start-2394985m0',
+    defaultEnvVarName: 'PIXVERSE_API_KEY',
+    defaultBaseUrl: 'https://app-api.pixverse.ai',
+    defaultModelId: 'v7',
+    variants: [
+      {
+        id: 'v7',
+        label: 'PixVerse V7',
+        description: '3–60s single-pass (30–60s beta, up to 40 shots), native 2K, 0.1s timestamps.',
+        supportedResolutions: ['480p', '720p', '1080p', '2k'],
+        costMultiplier: 1,
+      },
+    ],
+    authHeaderName: 'API-KEY',
+    authScheme: 'raw',
+    supportedModes: ['text_to_video', 'image_to_video', 'reference_to_video'],
+    minDurationSec: 3,
+    maxDurationSec: 60,
+    supportsAutoDuration: false,
+    supportedResolutions: ['480p', '720p', '1080p', '2k'],
+    defaultResolution: '720p',
+    supportedRatios: ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9', '3:2', '2:3'],
+    defaultRatio: '16:9',
+    supportsNativeAudio: true,
+    audioDefaultOn: true,
+    supportsSeed: true,
+    supportsTimestamps: true,
+    maxImages: 30,
+    maxVideos: 5,
+    maxAudio: 5,
+    promptLimitNote: 'Supports 0.1s timing cues like [0.0s], [3.5s], [12.8s]. API table: 5,000–20,000 chars.',
+    maxPromptChars: 20000,
+    ratesUsdPerSec: {
+      '480p': 0.0356,
+      '720p': 0.0711,
+      '1080p': 0.1422,
+      '2k': 0.2667,
+    },
+    referenceVideoBilled: true,
+    notes: [
+      'Uses API-KEY header + a fresh UUID v4 Ai-trace-id header on EVERY request.',
+      'Reusing Ai-trace-id can stall generation — the server always generates a fresh UUID per call.',
+      '2K resolution uses lowercase enum "2k". Output audio adds no API surcharge.',
+      'Reference video input adds ceil(sum(input seconds)) × resolution rate on top of output duration.',
+      'Task status codes: 1 = succeeded, 5 = generating, 7 = moderation failed, 8 = failed.',
+    ],
+    createPathTemplate: '/openapi/v2/video/text/generate',
+    pollPathTemplate: '/openapi/v2/video/result/{taskId}',
+  },
+};
+
+export const BUILT_IN_PROVIDER_ORDER: BuiltInProviderId[] = [
+  'seedance_2_6',
+  'happywan_prime',
+  'kling_4_5',
+  'pixverse_v7',
+];
+
+export function getDefaultProviderConfigs(): ProviderConfig[] {
+  return BUILT_IN_PROVIDER_ORDER.map((id) => {
+    const spec = BUILT_IN_SPECS[id];
+    return {
+      id: spec.id,
+      builtIn: true,
+      enabled: true,
+      displayName: spec.name,
+      vendor: spec.vendor,
+      accentColor: spec.accentColor,
+      envVarName: spec.defaultEnvVarName,
+      modelId: spec.defaultModelId,
+      baseUrl: spec.defaultBaseUrl,
+      region: spec.defaultRegion,
+      workspaceId: spec.requiresWorkspaceId ? '' : undefined,
+      authHeaderName: spec.authHeaderName,
+      authScheme: spec.authScheme,
+      authPrefix: spec.authPrefix,
+    };
+  });
+}
+
+export function buildSpecFromConfig(config: ProviderConfig): ProviderSpec {
+  if (config.builtIn && config.id in BUILT_IN_SPECS) {
+    const base = BUILT_IN_SPECS[config.id as BuiltInProviderId];
+    return {
+      ...base,
+      name: config.displayName || base.name,
+      defaultEnvVarName: base.defaultEnvVarName,
+      defaultBaseUrl: config.baseUrl || base.defaultBaseUrl,
+      defaultModelId: config.modelId || base.defaultModelId,
+      authHeaderName: config.authHeaderName || base.authHeaderName,
+      authScheme: config.authScheme || base.authScheme,
+      authPrefix: config.authPrefix,
+      accentColor: config.accentColor || base.accentColor,
+    };
+  }
+
+  const cs = config.customSpec;
+  const cost = cs?.costPerSecUsd ?? 0.08;
+  const rates: Partial<Record<'480p' | '720p' | '1080p' | '2k' | '4k', number>> = {};
+  for (const r of cs?.supportedResolutions ?? ['720p', '1080p']) {
+    const mult = r === '480p' ? 0.5 : r === '720p' ? 1 : r === '1080p' ? 1.8 : r === '2k' ? 2.8 : 4;
+    rates[r] = Number((cost * mult).toFixed(4));
+  }
+
+  return {
+    id: config.id,
+    builtIn: false,
+    name: config.displayName,
+    vendor: config.vendor || 'Custom BYOK Provider',
+    tagline: `User-defined REST video adapter (${config.modelId})`,
+    accentColor: config.accentColor || '#a78bfa',
+    releaseDate: 'Custom',
+    docsUrl: config.baseUrl,
+    defaultEnvVarName: config.envVarName,
+    defaultBaseUrl: config.baseUrl,
+    defaultModelId: config.modelId,
+    variants: [
+      {
+        id: config.modelId,
+        label: config.modelId,
+        description: 'Custom configured model ID',
+        supportedResolutions: cs?.supportedResolutions ?? ['720p', '1080p'],
+        costMultiplier: 1,
+      },
+    ],
+    authHeaderName: config.authHeaderName || 'Authorization',
+    authScheme: config.authScheme || 'bearer',
+    authPrefix: config.authPrefix,
+    supportedModes: cs?.supportedModes ?? ['text_to_video', 'image_to_video'],
+    minDurationSec: cs?.minDurationSec ?? 2,
+    maxDurationSec: cs?.maxDurationSec ?? 30,
+    supportsAutoDuration: false,
+    supportedResolutions: cs?.supportedResolutions ?? ['720p', '1080p'],
+    defaultResolution: cs?.supportedResolutions?.[0] ?? '720p',
+    supportedRatios: cs?.supportedRatios ?? ['16:9', '9:16', '1:1'],
+    defaultRatio: cs?.supportedRatios?.[0] ?? '16:9',
+    supportsNativeAudio: cs?.supportsNativeAudio ?? true,
+    audioDefaultOn: cs?.supportsNativeAudio ?? false,
+    supportsWatermark: false,
+    supportsSeed: false,
+    maxImages: 10,
+    maxVideos: 5,
+    maxAudio: 5,
+    promptLimitNote: 'Custom provider prompt limits apply per your upstream API docs.',
+    maxPromptChars: 20000,
+    ratesUsdPerSec: rates,
+    notes: [
+      `Custom BYOK endpoint using env var ${config.envVarName}.`,
+      `Create: POST ${cs?.mapping.createPath ?? '/v1/videos'}`,
+      `Poll: GET ${cs?.mapping.pollPathTemplate ?? '/v1/videos/{taskId}'}`,
+    ],
+    createPathTemplate: cs?.mapping.createPath ?? '/v1/videos',
+    pollPathTemplate: cs?.mapping.pollPathTemplate ?? '/v1/videos/{taskId}',
+  };
+}
