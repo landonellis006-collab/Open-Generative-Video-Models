@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-server/
+release/
+
+# Android build caches & local SDK paths
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+android/app/src/main/assets/public/
+*.apk
+*.aab
+*.exe
+*.jks
+*.keystore
+
+# Environment files & secrets
+.env
+.env.local
+.env.*.local
+
+# Local runtime storage (user config, job history, storyboards)
+data/
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
