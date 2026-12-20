@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "org.openvideostudio.app",
+  "productName": "Open Video Studio",
+  "copyright": "MIT License — Open-Generative-Video-Models",
+  "directories": {
+    "output": "release",
+    "buildResources": "build"
+  },
+  "files": [
+    "dist/**/*",
+    "dist-server/**/*",
+    "electron/**/*",
+    "build/icon.png",
+    "package.json",
+    "!node_modules/@capacitor/**/*",
+    "!node_modules/.cache/**/*"
+  ],
+  "asar": true,
+  "win": {
+    "icon": "build/icon.png",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "artifactName": "OpenVideoStudio-Setup-${version}-${arch}.${ext}",
+    "shortcutName": "Open Video Studio"
+  },
+  "portable": {
+    "artifactName": "OpenVideoStudio-Portable-${version}-${arch}.${ext}"
+  }
+}

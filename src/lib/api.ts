@@ -5,9 +5,45 @@ import type {
   Storyboard,
   VideoJob,
 } from '../../shared/types.ts';
+import { localRuntime } from './localRuntime.ts';
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+const LS_SERVER_URL_KEY = 'ovs_remote_server_url';
+
+export function isCapacitorNative(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
+
+export function getSavedServerUrl(): string {
+  try {
+    return (localStorage.getItem(LS_SERVER_URL_KEY) || '').trim().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+export function setSavedServerUrl(url: string): void {
+  const cleaned = url.trim().replace(/\/+$/, '');
+  if (!cleaned) {
+    localStorage.removeItem(LS_SERVER_URL_KEY);
+  } else {
+    localStorage.setItem(LS_SERVER_URL_KEY, cleaned);
+  }
+}
+
+export function isOnDeviceMode(): boolean {
+  // On Android APK, default to standalone on-device mode unless the user points to a self-hosted server URL
+  return isCapacitorNative() && !getSavedServerUrl();
+}
+
+function apiUrl(path: string): string {
+  const remote = getSavedServerUrl();
+  return remote ? `${remote}${path}` : path;
+}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(apiUrl(path), {
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -37,6 +73,7 @@ export interface PreviewResponse {
 
 export const api = {
   async listProviders(): Promise<ProviderStatus[]> {
+    if (isOnDeviceMode()) return localRuntime.listProviders();
     const res = await requestJson<{ providers: ProviderStatus[] }>('/api/providers');
     return res.providers;
   },
@@ -56,6 +93,7 @@ export const api = {
       authPrefix: string;
     }>
   ): Promise<ProviderStatus> {
+    if (isOnDeviceMode()) return localRuntime.updateProvider(id, patch);
     const res = await requestJson<{ provider: ProviderStatus }>(
       `/api/providers/${encodeURIComponent(id)}`,
       {
@@ -67,6 +105,7 @@ export const api = {
   },
 
   async createCustomProvider(payload: Record<string, unknown>): Promise<ProviderStatus> {
+    if (isOnDeviceMode()) return localRuntime.createCustomProvider(payload);
     const res = await requestJson<{ provider: ProviderStatus }>('/api/providers/custom', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -75,12 +114,14 @@ export const api = {
   },
 
   async deleteProvider(id: string): Promise<void> {
+    if (isOnDeviceMode()) return localRuntime.deleteProvider(id);
     await requestJson<{ ok: boolean }>(`/api/providers/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
   },
 
   async setSessionKey(id: string, apiKey: string): Promise<ProviderStatus> {
+    if (isOnDeviceMode()) return localRuntime.setSessionKey(id, apiKey);
     const res = await requestJson<{ provider: ProviderStatus }>(
       `/api/providers/${encodeURIComponent(id)}/session-key`,
       {
@@ -92,6 +133,7 @@ export const api = {
   },
 
   async clearSessionKey(id: string): Promise<ProviderStatus> {
+    if (isOnDeviceMode()) return localRuntime.clearSessionKey(id);
     const res = await requestJson<{ provider: ProviderStatus }>(
       `/api/providers/${encodeURIComponent(id)}/session-key`,
       {
@@ -102,11 +144,13 @@ export const api = {
   },
 
   async getEnvExample(): Promise<string> {
+    if (isOnDeviceMode()) return localRuntime.getEnvExample();
     const res = await requestJson<{ content: string }>('/api/env-example');
     return res.content;
   },
 
   async preview(payload: GenerationRequest): Promise<PreviewResponse> {
+    if (isOnDeviceMode()) return localRuntime.preview(payload);
     return requestJson<PreviewResponse>('/api/preview', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -114,24 +158,26 @@ export const api = {
   },
 
   async listJobs(): Promise<VideoJob[]> {
+    if (isOnDeviceMode()) return localRuntime.listJobs();
     const res = await requestJson<{ jobs: VideoJob[] }>('/api/jobs');
     return res.jobs;
   },
 
   async createJob(payload: GenerationRequest): Promise<VideoJob> {
-    const res = await fetch('/api/jobs', {
+    if (isOnDeviceMode()) return localRuntime.createJob(payload);
+    const res = await fetch(apiUrl('/api/jobs'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const data = (await res.json().catch(() => ({}))) as { job?: VideoJob; error?: string };
-    // Even if upstream returned 502 with a recorded failed job, surface job when present
     if (data.job) return data.job;
     if (!res.ok) throw new Error(data.error || `Job creation failed (${res.status})`);
     throw new Error('Server did not return a job.');
   },
 
   async refreshJob(id: string): Promise<VideoJob> {
+    if (isOnDeviceMode()) return localRuntime.refreshJob(id);
     const res = await requestJson<{ job: VideoJob }>(`/api/jobs/${encodeURIComponent(id)}/refresh`, {
       method: 'POST',
     });
@@ -139,7 +185,8 @@ export const api = {
   },
 
   async promoteKlingDraft(id: string): Promise<VideoJob> {
-    const res = await fetch(`/api/jobs/${encodeURIComponent(id)}/promote`, {
+    if (isOnDeviceMode()) return localRuntime.promoteKlingDraft(id);
+    const res = await fetch(apiUrl(`/api/jobs/${encodeURIComponent(id)}/promote`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
     });
@@ -150,17 +197,20 @@ export const api = {
   },
 
   async deleteJob(id: string): Promise<void> {
+    if (isOnDeviceMode()) return localRuntime.deleteJob(id);
     await requestJson<{ ok: boolean }>(`/api/jobs/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
   },
 
   async listStoryboards(): Promise<Storyboard[]> {
+    if (isOnDeviceMode()) return localRuntime.listStoryboards();
     const res = await requestJson<{ storyboards: Storyboard[] }>('/api/storyboards');
     return res.storyboards;
   },
 
   async createStoryboard(payload: Pick<Storyboard, 'name' | 'description' | 'shots'>): Promise<Storyboard> {
+    if (isOnDeviceMode()) return localRuntime.createStoryboard(payload);
     const res = await requestJson<{ storyboard: Storyboard }>('/api/storyboards', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -172,6 +222,7 @@ export const api = {
     id: string,
     payload: Pick<Storyboard, 'name' | 'description' | 'shots'>
   ): Promise<Storyboard> {
+    if (isOnDeviceMode()) return localRuntime.updateStoryboard(id, payload);
     const res = await requestJson<{ storyboard: Storyboard }>(
       `/api/storyboards/${encodeURIComponent(id)}`,
       {
@@ -183,6 +234,7 @@ export const api = {
   },
 
   async deleteStoryboard(id: string): Promise<void> {
+    if (isOnDeviceMode()) return localRuntime.deleteStoryboard(id);
     await requestJson<{ ok: boolean }>(`/api/storyboards/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });

@@ -3,14 +3,26 @@ import path from 'node:path';
 import { getDefaultProviderConfigs, isExcludedModel } from '../shared/models.js';
 import type { ProviderConfig, Storyboard, VideoJob } from '../shared/types.js';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
-const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
-const STORYBOARDS_FILE = path.join(DATA_DIR, 'storyboards.json');
+function getDataDir(): string {
+  return process.env.OVS_DATA_DIR?.trim() || path.join(process.cwd(), 'data');
+}
+
+function getConfigFile(): string {
+  return path.join(getDataDir(), 'config.json');
+}
+
+function getJobsFile(): string {
+  return path.join(getDataDir(), 'jobs.json');
+}
+
+function getStoryboardsFile(): string {
+  return path.join(getDataDir(), 'storyboards.json');
+}
 
 function ensureDataDir(): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  const dir = getDataDir();
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
   }
 }
 
@@ -98,7 +110,7 @@ function getStarterStoryboards(): Storyboard[] {
 
 export function loadProviderConfigs(): ProviderConfig[] {
   const defaults = getDefaultProviderConfigs();
-  const saved = readJsonOrFallback<ProviderConfig[]>(CONFIG_FILE, []);
+  const saved = readJsonOrFallback<ProviderConfig[]>(getConfigFile(), []);
   if (!Array.isArray(saved) || saved.length === 0) {
     return defaults;
   }
@@ -137,20 +149,20 @@ export function loadProviderConfigs(): ProviderConfig[] {
 }
 
 export function saveProviderConfigs(configs: ProviderConfig[]): void {
-  writeJsonAtomic(CONFIG_FILE, configs);
+  writeJsonAtomic(getConfigFile(), configs);
 }
 
 export function loadJobs(): VideoJob[] {
-  const saved = readJsonOrFallback<VideoJob[]>(JOBS_FILE, []);
+  const saved = readJsonOrFallback<VideoJob[]>(getJobsFile(), []);
   return Array.isArray(saved) ? saved : [];
 }
 
 export function saveJobs(jobs: VideoJob[]): void {
-  writeJsonAtomic(JOBS_FILE, jobs.slice(0, 200));
+  writeJsonAtomic(getJobsFile(), jobs.slice(0, 200));
 }
 
 export function loadStoryboards(): Storyboard[] {
-  const saved = readJsonOrFallback<Storyboard[]>(STORYBOARDS_FILE, []);
+  const saved = readJsonOrFallback<Storyboard[]>(getStoryboardsFile(), []);
   if (!Array.isArray(saved) || saved.length === 0) {
     return getStarterStoryboards();
   }
@@ -158,5 +170,5 @@ export function loadStoryboards(): Storyboard[] {
 }
 
 export function saveStoryboards(boards: Storyboard[]): void {
-  writeJsonAtomic(STORYBOARDS_FILE, boards);
+  writeJsonAtomic(getStoryboardsFile(), boards);
 }

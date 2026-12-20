@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import express from 'express';
 import { z } from 'zod';
 import { buildSpecFromConfig, isExcludedModel } from '../shared/models.js';
@@ -38,6 +40,20 @@ loadLocalEnvFiles();
 
 const app = express();
 app.use(express.json({ limit: '2mb' }));
+
+// Optional CORS header support when self-hosting for a browser client or Android APK
+app.use((req, res, next) => {
+  if (process.env.OVS_ALLOW_CORS === 'true' || req.headers.origin?.startsWith('capacitor://')) {
+    res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+  }
+  next();
+});
 
 // Reject cross-origin mutations cleanly? Keep CORS minimal for same-origin Vite proxy.
 const PORT = Number(process.env.PORT || 8787);
@@ -789,20 +805,79 @@ app.delete('/api/storyboards/:id', (req, res) => {
 });
 
 // Serve static production build when present
-const distDir = path.join(process.cwd(), 'dist');
-if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
+const staticDir = process.env.OVS_STATIC_DIR?.trim() || path.join(process.cwd(), 'dist');
+if (fs.existsSync(staticDir)) {
+  app.use(express.static(staticDir));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) {
       next();
       return;
     }
-    res.sendFile(path.join(distDir, 'index.html'));
+    res.sendFile(path.join(staticDir, 'index.html'));
   });
 }
 
-app.listen(PORT, HOST, () => {
-  console.log(
-    `[Open-Generative-Video-Models] API ready at http://${HOST}:${PORT} (zero LTX 2.5)`
-  );
-});
+export interface StartedServer {
+  app: express.Express;
+  server: http.Server;
+  host: string;
+  port: number;
+  url: string;
+}
+
+export function startServer(options?: {
+  host?: string;
+  port?: number;
+  dataDir?: string;
+  staticDir?: string;
+  envDirs?: string[];
+}): Promise<StartedServer> {
+  if (options?.dataDir) {
+    process.env.OVS_DATA_DIR = options.dataDir;
+    providers = loadProviderConfigs();
+    jobs = loadJobs();
+    storyboards = loadStoryboards();
+  }
+  if (options?.envDirs) {
+    for (const dir of options.envDirs) {
+      loadLocalEnvFiles(dir);
+    }
+  }
+  if (options?.staticDir && fs.existsSync(options.staticDir) && options.staticDir !== staticDir) {
+    app.use(express.static(options.staticDir));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
+      res.sendFile(path.join(options.staticDir!, 'index.html'));
+    });
+  }
+
+  const listenHost = options?.host ?? HOST;
+  const listenPort = options?.port ?? PORT;
+
+  return new Promise((resolve, reject) => {
+    const server = app.listen(listenPort, listenHost, () => {
+      const addr = server.address();
+      const actualPort = typeof addr === 'object' && addr ? addr.port : listenPort;
+      const url = `http://${listenHost === '0.0.0.0' ? '127.0.0.1' : listenHost}:${actualPort}`;
+      console.log(
+        `[Open-Generative-Video-Models] API ready at http://${listenHost}:${actualPort} (zero LTX 2.5)`
+      );
+      resolve({ app, server, host: listenHost, port: actualPort, url });
+    });
+    server.on('error', reject);
+  });
+}
+
+const isDirectEntry =
+  typeof process.argv[1] === 'string' &&
+  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+
+if (isDirectEntry) {
+  startServer().catch((err) => {
+    console.error('[Open-Generative-Video-Models] Failed to start server:', err);
+    process.exit(1);
+  });
+}

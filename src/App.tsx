@@ -154,8 +154,16 @@ export function App() {
 
         {/* Right badge */}
         <div className="hidden items-center gap-2 lg:flex">
+          <a
+            href="https://github.com/landonellis006-collab/Open-Generative-Video-Models/releases/tag/v1.0.0"
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-sky-300 transition hover:bg-sky-500/20"
+          >
+            APK · EXE Releases
+          </a>
           <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-[10px] text-zinc-400">
-            MIT Open Source
+            v1.0.0 · MIT
           </span>
         </div>
       </header>

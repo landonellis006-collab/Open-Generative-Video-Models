@@ -64,6 +64,29 @@ npm test           # Run built-in Node test suite (adapters, coercion, custom ke
 
 ---
 
+## Desktop (`.exe`) & Android (`.apk`) Launch Releases
+
+Automated GitHub Actions builds (`.github/workflows/release.yml`) publish **Windows `.exe`** and **Android `.apk`** releases directly from branch **`arena/6f2557f0-open-generative-video-models`** (and `main` / `v*` tags):
+
+- **Windows Installer:** `OpenVideoStudio-Setup-1.0.0-x64.exe` (Electron + embedded Express BYOK backend)
+- **Windows Portable:** `OpenVideoStudio-Portable-1.0.0-x64.exe` (single-file zero-install desktop executable — reads `.env` from the executable folder or user data directory)
+- **Android APK:** `OpenVideoStudio-1.0.0-android.apk` (Capacitor Android app with `CapacitorHttp` — runs **standalone on-device** out of the box OR connects to your own self-hosted server URL in Key Vault)
+
+### Building Locally
+
+```bash
+# Regenerate studio icons (build/icon.png + Android mipmaps)
+npm run icons
+
+# Sync web assets into Android project (build APK in Android Studio or ./gradlew assembleDebug)
+npm run cap:sync
+
+# Package Windows EXE (NSIS installer + portable)
+npm run dist:win
+```
+
+---
+
 ## Security & Local Storage
 
 - `.env`, `.env.local`, and `data/` (`config.json`, `jobs.json`, `storyboards.json`) are **gitignored**.

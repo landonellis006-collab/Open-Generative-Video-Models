@@ -10,11 +10,24 @@ import {
   ShieldCheck,
   EyeOff,
   Lock,
+  Smartphone,
+  Monitor,
+  ExternalLink,
+  FolderOpen,
 } from 'lucide-react';
 import { validateEnvVarName } from '../../shared/validation.ts';
-import { api } from '../lib/api.ts';
+import {
+  api,
+  getSavedServerUrl,
+  isCapacitorNative,
+  isOnDeviceMode,
+  setSavedServerUrl,
+} from '../lib/api.ts';
 import type { ProviderStatus } from '../../shared/types.ts';
 import { CustomProviderModal } from './CustomProviderModal.tsx';
+
+const RELEASES_URL =
+  'https://github.com/landonellis006-collab/Open-Generative-Video-Models/releases/tag/v1.0.0';
 
 interface KeyVaultViewProps {
   providers: ProviderStatus[];
@@ -42,6 +55,15 @@ export function KeyVaultView({ providers, onProvidersChanged }: KeyVaultViewProp
   const [envExample, setEnvExample] = useState('');
   const [copiedEnv, setCopiedEnv] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [serverUrlInput, setServerUrlInput] = useState(() => getSavedServerUrl());
+  const [serverNote, setServerNote] = useState('');
+  const desktopBridge =
+    typeof window !== 'undefined'
+      ? (window as unknown as {
+          OVS_DESKTOP?: { isDesktop?: boolean; openDataDir?: () => Promise<string> };
+        }).OVS_DESKTOP
+      : undefined;
+  const isNativeMobile = isCapacitorNative();
 
   useEffect(() => {
     const next: Record<string, DraftFields> = {};
@@ -189,13 +211,94 @@ export function KeyVaultView({ providers, onProvidersChanged }: KeyVaultViewProp
         </div>
 
         {/* Policy strip */}
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] px-4 py-2.5 text-xs text-emerald-200/90">
-          <ShieldCheck className="h-4 w-4 shrink-0" />
-          <span>
-            100% Free &amp; Open Source (MIT) · Zero LTX 2.5 dependency · Supports custom
-            self-hosted or gateway REST endpoints.
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] px-4 py-2.5 text-xs text-emerald-200/90">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 shrink-0" />
+            <span>
+              100% Free &amp; Open Source (MIT) · Zero LTX 2.5 dependency · Supports custom
+              self-hosted or gateway REST endpoints.
+            </span>
+          </div>
+          {desktopBridge?.openDataDir && (
+            <button
+              type="button"
+              onClick={() => desktopBridge.openDataDir?.()}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/[0.12]"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              Open Data Folder
+            </button>
+          )}
         </div>
+
+        {/* Desktop EXE & Android APK Release Links + Mobile Server Switch */}
+        <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0f131b] p-3.5">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                <Monitor className="h-3.5 w-3.5 text-sky-400" />
+                <Smartphone className="h-3.5 w-3.5 text-emerald-400" />
+                Windows (.exe) &amp; Android (.apk) Launch Releases
+              </div>
+              <p className="text-[11px] text-zinc-400">
+                Built from branch <code className="font-mono text-zinc-300">arena/6f2557f0-open-generative-video-models</code> via GitHub Actions.
+              </p>
+            </div>
+            <a
+              href={RELEASES_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-white hover:bg-white/[0.12]"
+            >
+              Releases
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+
+          <div className="flex flex-col justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0f131b] p-3.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-white">
+                Runtime Mode:{' '}
+                <span className="font-mono text-sky-300">
+                  {isOnDeviceMode()
+                    ? 'On-Device Standalone (APK)'
+                    : desktopBridge?.isDesktop
+                    ? 'Local Embedded Server (EXE)'
+                    : getSavedServerUrl()
+                    ? 'Remote Self-Hosted Server'
+                    : 'Local Server (/api)'}
+                </span>
+              </span>
+              {serverNote && <span className="text-[10px] text-emerald-300">{serverNote}</span>}
+            </div>
+            {(isNativeMobile || getSavedServerUrl()) && (
+              <div className="flex gap-2">
+                <input
+                  value={serverUrlInput}
+                  onChange={(e) => setServerUrlInput(e.target.value)}
+                  placeholder="Optional self-hosted URL (e.g. http://192.168.1.50:8787)"
+                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#090b10] px-2.5 py-1.5 font-mono text-[11px] text-zinc-100 placeholder:text-zinc-600 outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setSavedServerUrl(serverUrlInput);
+                    const fresh = await api.listProviders().catch(() => null);
+                    if (fresh) {
+                      onProvidersChanged(fresh);
+                      setServerNote('Switched & synced');
+                    } else {
+                      setServerNote('Saved (check server reachability)');
+                    }
+                  }}
+                  className="rounded-lg bg-sky-500 px-3 py-1.5 text-[11px] font-semibold text-[#090b10] hover:bg-sky-400"
+                >
+                  Apply
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Provider cards */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">

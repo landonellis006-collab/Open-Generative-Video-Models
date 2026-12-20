@@ -4,6 +4,20 @@ node_modules/
 # Build output
 dist/
 dist-server/
+release/
+
+# Android build caches & local SDK paths
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+android/app/src/main/assets/public/
+*.apk
+*.aab
+*.exe
+*.jks
+*.keystore
 
 # Environment files & secrets
 .env

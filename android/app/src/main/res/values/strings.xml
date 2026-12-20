@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Open Video Studio</string>
+    <string name="title_activity_main">Open Video Studio</string>
+    <string name="package_name">org.openvideostudio.app</string>
+    <string name="custom_url_scheme">org.openvideostudio.app</string>
+</resources>
